@@ -1,0 +1,81 @@
+{
+  "vocab": 1339,
+  "model_A": {
+    "acc": 0.227,
+    "head_params": 342784,
+    "total_params": 605184,
+    "runtime_s": 5.554014208028093
+  },
+  "model_B": {
+    "acc": 0.1095,
+    "byte_acc": 0.10882262526898248,
+    "head_params": 8193,
+    "total_params": 270593,
+    "runtime_s": 27.604798458050936
+  },
+  "sampling": {
+    "k": 64,
+    "beam": 128,
+    "n_eval": 1000,
+    "n_contexts": 100,
+    "n_samples": 50,
+    "model_A": {
+      "nll_full": 7.051867233981604,
+      "nll_top64_renorm": 3.2266732955134283,
+      "coverage": 0.66,
+      "topk_mass": 0.9908882489472083,
+      "ece_raw": 0.30086475905376403,
+      "ece_fitted": 0.07131235227033401,
+      "nll_fitted": 2.8304224423270474,
+      "fitted_tau": 1.6817928305074288
+    },
+    "model_B": {
+      "nll_full": 16.812118530273438,
+      "nll_top64_renorm": 2.9802686069027775,
+      "coverage": 0.36,
+      "topk_mass": 0.27312469425117625,
+      "ece_raw": 0.057173807365008135,
+      "ece_fitted": 0.13607379114183477,
+      "nll_fitted": 2.8527412460723673,
+      "fitted_tau": 0.7071067811865475
+    },
+    "diversity": [
+      {
+        "T": 0.5,
+        "distinct_A": 0.08659999999999998,
+        "entropy_A": 0.7188198201771431,
+        "distinct_beam": 0.3496,
+        "entropy_beam": 2.1343526270947555,
+        "validity_beam": 0.7655999999999998,
+        "validity_independent": 0.3856
+      },
+      {
+        "T": 0.8,
+        "distinct_A": 0.15919999999999998,
+        "entropy_A": 1.245245495359018,
+        "distinct_beam": 0.5310000000000001,
+        "entropy_beam": 2.872956054884864,
+        "validity_beam": 0.612,
+        "validity_independent": 0.24420000000000003
+      },
+      {
+        "T": 1.0,
+        "distinct_A": 0.22480000000000003,
+        "entropy_A": 1.6297873199965174,
+        "distinct_beam": 0.5786,
+        "entropy_beam": 3.0743558089475416,
+        "validity_beam": 0.5508,
+        "validity_independent": 0.1924
+      },
+      {
+        "T": 1.5,
+        "distinct_A": 0.37520000000000003,
+        "entropy_A": 2.3871878317886783,
+        "distinct_beam": 0.6631999999999999,
+        "entropy_beam": 3.3523481457532545,
+        "validity_beam": 0.45220000000000016,
+        "validity_independent": 0.1118
+      }
+    ]
+  }
+}
