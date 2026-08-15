@@ -129,6 +129,8 @@ Run at a brutal **16× compression (512 dims from 8192)** to show headroom, 3 IH
 
 Decode cost is *flat* across a 7.6× vocab increase because the decoder never touches the vocabulary — it reads bytes out of the vector. (At the real 2× compression of the paper, accuracy is 100% one-shot; the ~0.009% misses only appear at 16× compression on worst-case 30+ byte random tokens.)
 
+*Code-capacity caveat (pinned by `test_codec_boundaries.py`):* every exactness claim holds for tokens of **at most 32 UTF-8 bytes** — the code's capacity. Longer inputs are truncated at *encode* time: decoding returns exactly the 32-byte prefix, a mid-character cut yields bytes that aren't valid text, and two words sharing a 32-byte prefix get identical embeddings. Devanagari costs 3 bytes/character, so ~10 characters fit. In deployment the tokenizer is the guard (every vocabulary entry must be ≤32 bytes, ending on a character boundary — standard BPE behavior); the real fix is the continuous-length code of open problem P3 (future work).
+
 **Proof 2 — robustness to imperfect hidden states** (`python3 experiments.py 2`)
 A trained model will never emit the *exact* code, so decoding must survive error. Gaussian noise added to `e` at full scale:
 
@@ -138,37 +140,37 @@ A trained model will never emit the *exact* code, so decoding must survive error
 
 Decoding is perfect even when the noise is as large as the signal itself — exactly the safety margin a trained LM needs.
 
-**Proof 3 — a real LM trained with no output head** (`python3 train_lm.py A` / `B`)
-(Training corpus: the frozen `corpus/` snapshot of this repository's own documentation — 9,055 tokens, vocab 1,339; final baseline 2026-08-15.)
+**Proof 3 — a real LM trained with no output head** (`python3 train_lm.py A` / `B`, variance: `seeds`)
+(Training corpus: the frozen `corpus/` snapshot of this repository's own documentation — 9,055 tokens, vocab 1,339. Final baseline 2026-08-15 on a **contiguous** train/val split with a 4-window gap — an earlier shuffled-window split leaked overlapping contexts and inflated both models by ~1 point; fixed and re-measured.)
 Two Bengio-style neural LMs (pure numpy, manual backprop) on that corpus. Identical trunks; only the output side differs:
 
 | | Head design | Head params | Next-token exact match |
 |---|---|---|---|
-| Model A | dense softmax over vocab | 342,784 | 22.7% |
-| Model B | **fixed Wᵀ** + 32 byte softmaxes + tiny length head | **8,193** | 11.0% |
+| Model A | dense softmax over vocab | 342,784 | 21.4% |
+| Model B | **fixed Wᵀ** + 32 byte softmaxes + tiny length head | **8,193** | 9.9% |
 
-Model B reaches ~48% of the baseline's accuracy with **2.4% of the head parameters**, and — the actual point — its predictions are read out with the vocab-free decoder: the model emits a vector, and IHT emits bytes. At a 1M-token vocab, Model A's head grows to 256M params at this width (4.1B at Lightning LM width); Model B's head stays at 8,193. The gap in accuracy is a tiny-scale artifact (the trunk must hit a 256-dim code exactly rather than merely rank 1,339 classes); scaling and a trained temperature close it — that's the V2 paper's experiment section.
+Variance across 3 (W-seed, training-seed) pairs: A 21.3% ± 0.5, B 10.0% ± 0.2 — the gap is a property of the setup, not a lucky draw. Model B reaches ~46% of the baseline's accuracy with **2.4% of the head parameters**, and — the actual point — its predictions are read out with the vocab-free decoder: the model emits a vector, and IHT emits bytes. At a 1M-token vocab, Model A's head grows to 256M params at this width (4.1B at Lightning LM width); Model B's head stays at 8,193. The gap in accuracy is a tiny-scale artifact (the trunk must hit a 256-dim code exactly rather than merely rank 1,339 classes); scaling and a trained temperature close it — that's the V2 paper's experiment section.
 
 **Proof 4 — sampling without a head** (`python3 train_lm.py C`, sampler self-tests: `python3 sampler.py`)
 A softmax head is used for two things: picking the best token and *sampling alternatives*. The beam sampler reconstructs a ranked top-64 candidate list directly from the byte marginals — vocab-free, O(beam·256·32) — and samples among them with temperature/top-k/top-p. Headline comparison uses each model's **full** normalized distribution (no truncation, all 1,000 val examples):
 
 | | NLL (full dist.) | top-64 mass | top-64 renorm NLL (coverage) | ECE† raw → fitted |
 |---|---|---|---|---|
-| Model A (softmax) | 7.052 | 99.1% | 3.227 (66.0%) | 0.301 → 0.071 |
-| Model B (beam sampler) | 16.812 | 27.3% | 2.980 (36.0%) | 0.057 → 0.136 |
+| Model A (softmax) | 6.547 | 99.1% | 3.147 (67.8%) | 0.296 → 0.063 |
+| Model B (beam sampler) | 17.046 | 23.8% | 3.138 (35.3%) | 0.056 → 0.149 |
 
-†ECE of the truncated top-64 distribution (10 bins); tau fitted on a held-out calibration slice by NLL (nll_fitted: A 2.830, B 2.853; fitted tau: A 1.682, B 0.707).
+†ECE of the truncated top-64 distribution (10 bins); tau fitted on a held-out calibration slice by NLL (nll_fitted: A 2.815, B 3.047; fitted tau: A 1.682, B 0.667).
 
-**Honest reading.** Model A's full-distribution NLL is 7.05 nats; Model B's is 16.81 — Model B is far behind on this metric. The renormalized top-64 NLL values (3.23 vs 2.98) look comparable — B's even looks *better* — but they are NOT comparable across models because the captured mass differs dramatically (99.1% vs 27.3%), which is why both are shown. Model B's nll_full includes the probability mass B spreads over non-vocabulary byte strings — the honest cost of vocab-free decoding; both models are scored by the same proper rule (−log p of the true token) on identical targets, B's support is just vastly larger. The correct claim here is that head-free sampling works *mechanically* — ranked candidates, temperature/top-k/top-p, and a valid-string rate that stays ~4× the naive baseline's at every temperature — full-distribution likelihood still favors the softmax head at this tiny scale; closing it is open-work item 3's territory.
+**Honest reading.** Model A's full-distribution NLL is 6.55 nats; Model B's is 17.05 — Model B is far behind on this metric. The renormalized top-64 NLL values (3.15 vs 3.14) look comparable, but they are NOT comparable across models because the captured mass differs dramatically (99.1% vs 23.8%), which is why both are shown. Model B's nll_full includes the probability mass B spreads over non-vocabulary byte strings — the honest cost of vocab-free decoding; both models are scored by the same proper rule (−log p of the true token) on identical targets, B's support is just vastly larger. Full-distribution likelihood favors the softmax head at this tiny scale; closing that gap is future-work item 2's territory.
 
-Validity of sampled strings (fraction that are real vocab entries — measured, never enforced), beam sampler vs the naive independent-per-position baseline:
+Validity of sampled strings (fraction that are real vocab entries — measured, never enforced), beam-truncated sampling vs sampling the full factorized distribution:
 
 | T | 0.5 | 0.8 | 1.0 | 1.5 |
 |---|---|---|---|---|
-| beam sampler | 0.766 | 0.612 | 0.551 | 0.452 |
-| independent baseline | 0.386 | 0.244 | 0.192 | 0.112 |
+| beam top-64 sampling | 0.755 | 0.601 | 0.564 | 0.461 |
+| full-distribution (independent) sampling | 0.350 | 0.200 | 0.161 | 0.106 |
 
-The independent baseline's validity collapses with temperature (0.386 → 0.112) while the beam sampler holds up (0.766 → 0.452). Sampling whole candidate strings — not independent bytes — is what makes head-free sampling usable at any temperature. (Diversity/entropy numbers are plug-in estimates from 50 samples/context; comparisons between models at equal sample count are fair, absolute entropies are biased low.)
+**What this comparison actually measures — read carefully.** Both rows sample the *same* factorized distribution; the difference is that the beam row restricts sampling to the model's exact top-64 candidates (top-k sampling), while the independent row samples the untruncated distribution. So the gap quantifies how much of the factorized model's probability tail is garbage: 76% of its mass lies outside its own top-64, mostly on non-vocabulary strings, and sampling that tail collapses validity (0.350 → 0.106 with temperature). The claim is therefore *not* that the beam is a smarter sampler — it is that **candidate truncation is essential for head-free sampling, and the beam is what makes truncation possible without a vocabulary**: it enumerates the exact top-k in O(beam·256·32), the same role the ranked logit list plays for a softmax head. With truncation, validity holds up (0.755 → 0.461) and sample diversity exceeds Model A's at every temperature. (Diversity/entropy numbers are plug-in estimates from 50 samples/context; comparisons at equal sample count are fair, absolute entropies are biased low.)
 
 ## 5. Files
 
@@ -182,9 +184,10 @@ results/             results.json, lm_results.json (regenerated by the scripts)
 corpus/              frozen snapshot of this repo's own docs — training data for Proofs 3–4 (never regenerate)
 CLAUDE.md            context file to continue this work in a Claude Code session
 Kronecker-Embedding-Notes.md   background: the Kronecker embedding and the five V2 problems
+test_codec_boundaries.py       regression tests pinning the 32-byte code-capacity boundary
 ```
 
-Run everything: `python3 experiments.py 1a && python3 experiments.py 1b_131k && python3 experiments.py 1b_1m && python3 experiments.py 2 && python3 experiments.py ledger && python3 train_lm.py A && python3 train_lm.py B && python3 sampler.py && python3 train_lm.py C`
+Run everything: `python3 experiments.py 1a && python3 experiments.py 1b_131k && python3 experiments.py 1b_1m && python3 experiments.py 2 && python3 experiments.py ledger && python3 train_lm.py A && python3 train_lm.py B && python3 sampler.py && python3 train_lm.py C && python3 train_lm.py seeds && python3 test_codec_boundaries.py`
 Only dependency: numpy.
 
 ## 6. What this sets up for the Kronecker V2 paper
@@ -208,7 +211,7 @@ the scaling/paper phase, not validity questions.
    marginals and measure calibration and output diversity against Model A's softmax.
    Without this, "removes the head" only covers greedy decoding.~~
    **DONE 2026-08-14 — see Proof 4.**
-2. **Close the Model B gap (11.0% vs 22.7%).** Add a trained logit temperature per
+2. **Close the Model B gap (9.9% vs 21.4%).** Add a trained logit temperature per
    byte position, train longer, and widen the trunk (512 → 1024 dims). The claim
    that the gap is a tiny-scale artifact is currently asserted, not shown — the
    experiment must show the gap shrinking monotonically with trunk width.
@@ -240,17 +243,25 @@ snapshot of this repository's own documentation (double-run determinism re-verif
 - **Proof 2** — noise robustness: perfect decoding up to error as large as the signal
   itself; the margin a trained LM needs.
 - **Proof 3** — a real LM trained with no output head (frozen `corpus/` snapshot,
-  vocab 1,339): head-free Model B reaches 11.0% next-token exact match vs 22.7% for a
-  dense softmax head with 42× the head parameters.
+  vocab 1,339, contiguous leak-free split): head-free Model B reaches 9.9% next-token
+  exact match vs 21.4% for a dense softmax head with 42× the head parameters
+  (3-seed variance: A ±0.5, B ±0.2).
 - **Proof 4** — head-free *sampling*: exact vocab-free top-k candidate enumeration with
-  temperature/top-k/top-p; valid-string rate 45.2% vs 11.2% for the naive independent
-  baseline at T=1.5, with better sample diversity than the softmax head.
+  temperature/top-k/top-p; valid-string rate 46.1% for beam-truncated sampling vs
+  10.6% sampling the untruncated factorized tail at T=1.5, with better sample
+  diversity than the softmax head. Code-capacity boundary (32 bytes) pinned by
+  `test_codec_boundaries.py`.
 
 **One-line conclusion:** invertibility (Problem 5) is solved — the same matrix embeds
 and decodes, the LM head is gone, vocabulary is free, and sampling works mechanically.
 The open question for the next phase is likelihood parity at scale: measured fairly
-(full-distribution NLL), the softmax head still wins 7.05 vs 16.81 nats at this toy
+(full-distribution NLL), the softmax head still wins 6.55 vs 17.05 nats at this toy
 scale (§4 Proof 4), and §7 items 2–3 are the experiments that would close that gap.
+
+Hardening pass (2026-08-15, after an adversarial self-critique, tag `v1.1-hardened`):
+train/val leakage fixed (contiguous split), 3-seed variance added, the 32-byte
+capacity boundary pinned by regression tests, and the Proof 4 sampling comparison
+reframed to say precisely what it measures (truncation quality, not sampler class).
 
 Closed at git tag `v1.0-proofs-complete`. Environment note: on the development machine
 run all commands with `python3.11` (the default `python3` lacks numpy).
@@ -275,15 +286,18 @@ run all commands with `python3.11` (the default `python3` lacks numpy).
    exactly.
 4. **Real training test (Proof 3).** Trained two small language models on identical
    data, identical everything — except one had a normal output head (342,784 head
-   parameters) and one had none (8,193). The head-free model reached ~48% of the
-   normal model's next-token accuracy with **2.4% of the head parameters**.
+   parameters) and one had none (8,193). On a leak-free contiguous train/val split,
+   the head-free model reached ~46% of the normal model's next-token accuracy with
+   **2.4% of the head parameters** — stable across 3 different random seeds.
 5. **Sampling test (Proof 4).** Showed the head-free model can also *sample* like a
    normal LM (ranked alternatives, temperature, top-k) by beam-searching whole
-   spellings from the byte grid. At high temperature, naive byte-by-byte sampling
-   produces real words only 11% of the time; our beam sampler holds at 45% — 4× better
-   — with more sample diversity than the softmax head. Measured with a fully fair
-   metric, the softmax head still predicts better at this toy scale (7.1 vs 16.8
-   nats) — reported honestly, and the reason for the scaling study recommended below.
+   spellings from the byte grid. Sampling the model's raw distribution yields a real
+   word only 11% of the time at high temperature — 76% of its probability sits on a
+   garbage tail — but restricting to the beam's exact top-64 (ordinary top-k
+   sampling, made possible without a vocabulary) holds validity at 46%, with more
+   sample diversity than the softmax head. Measured with a fully fair metric, the
+   softmax head still predicts better at this toy scale (6.5 vs 17.0 nats) —
+   reported honestly, and the reason for the scaling study recommended below.
 
 Every number above regenerates from scratch with the commands in §5, deterministically.
 
@@ -307,7 +321,7 @@ Every number above regenerates from scratch with the commands in §5, determinis
 5. **Claim that must wait for one more experiment:** LM quality parity. The paper must
    include the scaling study (§7 items 2–3: wider trunk, trained temperature, joint-W
    training) showing the head-free accuracy gap shrinking with model width — at this
-   repo's toy scale the honest gap is 11.0% vs 22.7% exact match and 7.1 vs 16.8 nats.
+   repo's toy scale the honest gap is 9.9% vs 21.4% exact match and 6.5 vs 17.0 nats.
    Publish the trend, not the toy-scale endpoint.
 6. **Optional appendix:** vocab-trie snapping as a clearly-labeled *evaluation-time*
    fallback filter (never in the decode path — vocab-free decoding is the thesis).

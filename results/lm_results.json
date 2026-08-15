@@ -1,17 +1,17 @@
 {
   "vocab": 1339,
   "model_A": {
-    "acc": 0.227,
+    "acc": 0.214,
     "head_params": 342784,
     "total_params": 605184,
-    "runtime_s": 5.554014208028093
+    "runtime_s": 6.657462291885167
   },
   "model_B": {
-    "acc": 0.1095,
-    "byte_acc": 0.10882262526898248,
+    "acc": 0.0985,
+    "byte_acc": 0.10644257703081232,
     "head_params": 8193,
     "total_params": 270593,
-    "runtime_s": 27.604798458050936
+    "runtime_s": 27.373134084045887
   },
   "sampling": {
     "k": 64,
@@ -20,62 +20,92 @@
     "n_contexts": 100,
     "n_samples": 50,
     "model_A": {
-      "nll_full": 7.051867233981604,
-      "nll_top64_renorm": 3.2266732955134283,
-      "coverage": 0.66,
-      "topk_mass": 0.9908882489472083,
-      "ece_raw": 0.30086475905376403,
-      "ece_fitted": 0.07131235227033401,
-      "nll_fitted": 2.8304224423270474,
+      "nll_full": 6.547051918312005,
+      "nll_top64_renorm": 3.1471473897176403,
+      "coverage": 0.678,
+      "topk_mass": 0.9906793928703566,
+      "ece_raw": 0.29594340976846134,
+      "ece_fitted": 0.06326417856992957,
+      "nll_fitted": 2.8147412613378564,
       "fitted_tau": 1.6817928305074288
     },
     "model_B": {
-      "nll_full": 16.812118530273438,
-      "nll_top64_renorm": 2.9802686069027775,
-      "coverage": 0.36,
-      "topk_mass": 0.27312469425117625,
-      "ece_raw": 0.057173807365008135,
-      "ece_fitted": 0.13607379114183477,
-      "nll_fitted": 2.8527412460723673,
-      "fitted_tau": 0.7071067811865475
+      "nll_full": 17.04608726501465,
+      "nll_top64_renorm": 3.1380176945271994,
+      "coverage": 0.353,
+      "topk_mass": 0.2379167185219448,
+      "ece_raw": 0.05595778189070669,
+      "ece_fitted": 0.1485566001847266,
+      "nll_fitted": 3.0470624394975037,
+      "fitted_tau": 0.6674199270850172
     },
     "diversity": [
       {
         "T": 0.5,
-        "distinct_A": 0.08659999999999998,
-        "entropy_A": 0.7188198201771431,
-        "distinct_beam": 0.3496,
-        "entropy_beam": 2.1343526270947555,
-        "validity_beam": 0.7655999999999998,
-        "validity_independent": 0.3856
+        "distinct_A": 0.0812,
+        "entropy_A": 0.697172213614578,
+        "distinct_beam": 0.3644,
+        "entropy_beam": 2.286927830063331,
+        "validity_beam": 0.755,
+        "validity_independent": 0.3496000000000001
       },
       {
         "T": 0.8,
-        "distinct_A": 0.15919999999999998,
-        "entropy_A": 1.245245495359018,
-        "distinct_beam": 0.5310000000000001,
-        "entropy_beam": 2.872956054884864,
-        "validity_beam": 0.612,
-        "validity_independent": 0.24420000000000003
+        "distinct_A": 0.1504,
+        "entropy_A": 1.1919457547031886,
+        "distinct_beam": 0.5404,
+        "entropy_beam": 2.9716525831296394,
+        "validity_beam": 0.6012,
+        "validity_independent": 0.2004
       },
       {
         "T": 1.0,
-        "distinct_A": 0.22480000000000003,
-        "entropy_A": 1.6297873199965174,
-        "distinct_beam": 0.5786,
-        "entropy_beam": 3.0743558089475416,
-        "validity_beam": 0.5508,
-        "validity_independent": 0.1924
+        "distinct_A": 0.22060000000000002,
+        "entropy_A": 1.6046160336933604,
+        "distinct_beam": 0.591,
+        "entropy_beam": 3.13895765654215,
+        "validity_beam": 0.5641999999999999,
+        "validity_independent": 0.16140000000000002
       },
       {
         "T": 1.5,
-        "distinct_A": 0.37520000000000003,
-        "entropy_A": 2.3871878317886783,
-        "distinct_beam": 0.6631999999999999,
-        "entropy_beam": 3.3523481457532545,
-        "validity_beam": 0.45220000000000016,
-        "validity_independent": 0.1118
+        "distinct_A": 0.37040000000000006,
+        "entropy_A": 2.346786419141975,
+        "distinct_beam": 0.6604000000000001,
+        "entropy_beam": 3.3642892749696705,
+        "validity_beam": 0.46120000000000005,
+        "validity_independent": 0.1058
       }
     ]
+  },
+  "seed_variance": {
+    "pairs": [
+      [
+        3,
+        0
+      ],
+      [
+        4,
+        101
+      ],
+      [
+        5,
+        102
+      ]
+    ],
+    "acc_A": [
+      0.214,
+      0.219,
+      0.206
+    ],
+    "acc_B": [
+      0.0985,
+      0.102,
+      0.0985
+    ],
+    "mean_A": 0.213,
+    "std_A": 0.005354126134736342,
+    "mean_B": 0.09966666666666668,
+    "std_B": 0.0016499158227686057
   }
 }

@@ -57,17 +57,24 @@ LENS = np.array([len(b) for b in BYTES])
 for i, b in enumerate(BYTES):
     BYTE_TARGET[i, :len(b)] = np.frombuffer(b, dtype=np.uint8)
 
-X_ids = np.lib.stride_tricks.sliding_window_view(ids, CTX + 1)
-rng.shuffle(X_ids := X_ids.copy())
+X_ids = np.lib.stride_tricks.sliding_window_view(ids, CTX + 1).copy()
+# CONTIGUOUS split (leakage fix, 2026-08-15): windows overlap with stride 1, so a
+# shuffled split leaks — a val window's answer is reconstructible from its shifted
+# train neighbours. Val = the corpus tail; a CTX-window gap removes any window that
+# shares tokens with the val region.
 n_val = max(2000, len(X_ids) // 10)
-train, val = X_ids[:-n_val], X_ids[-n_val:]
-print(f"train {len(train):,} windows, val {len(val):,}")
+train, val = X_ids[: -(n_val + CTX)], X_ids[-n_val:]
+print(f"train {len(train):,} windows, val {len(val):,} (contiguous, {CTX}-window gap)")
 _POST_IMPORT_RNG_STATE = rng.bit_generator.state
 
-def _reset_rng():
+def _reset_rng(rng_seed=None):
     """Restore rng to its post-import state so stage C retrains the exact
-    same models as standalone stages A and B (byte-identical weights)."""
-    rng.bit_generator.state = _POST_IMPORT_RNG_STATE
+    same models as standalone stages A and B (byte-identical weights).
+    With rng_seed set, seed a fresh stream instead (seed-variance stage)."""
+    if rng_seed is None:
+        rng.bit_generator.state = _POST_IMPORT_RNG_STATE
+    else:
+        rng.bit_generator.state = np.random.default_rng(rng_seed).bit_generator.state
 
 # ---------------- Stage C: sampling evaluation (Proof 4) ----------------
 from sampler import beam_candidates, sample_from_candidates, independent_sample
@@ -261,8 +268,8 @@ def softmax_ce(logits, target_ids):
     return loss, p / len(p)
 
 # ---------------- Model A: dense softmax head ----------------
-def run_model_A(steps=3000, bs=256):
-    _reset_rng()
+def run_model_A(steps=3000, bs=256, rng_seed=None):
+    _reset_rng(rng_seed)
     U, b = init((CTX * DIM, HID)), np.zeros(HID, np.float32)
     Ha = init((HID, V))
     opt = Adam([U, b, Ha])
@@ -284,8 +291,8 @@ def run_model_A(steps=3000, bs=256):
         {"U": U, "b": b, "Ha": Ha}
 
 # ---------------- Model B: head-free (fixed W^T + tiny length head) ----------
-def run_model_B(steps=3000, bs=256):
-    _reset_rng()
+def run_model_B(steps=3000, bs=256, rng_seed=None):
+    _reset_rng(rng_seed)
     U, b = init((CTX * DIM, HID)), np.zeros(HID, np.float32)
     Hl = init((HID, 32))                     # length head: 8,192 params total
     S = np.float32(12.0)                     # single FIXED logit scale (training it
@@ -332,6 +339,32 @@ def run_model_B(steps=3000, bs=256):
     return ok / len(val), okb / tot_b, CTX * DIM * HID + HID + HID * 32 + 1, \
         HID * 32 + 1, {"U": U, "b": b, "Hl": Hl, "S": S}
 
+# ---------------- Stage seeds: variance across random draws ----------------
+def run_stage_seeds():
+    """Retrain A and B under 3 different (W-seed, training-seed) pairs and
+    report mean +/- std, quantifying sensitivity to both the frozen-W draw
+    and the training randomness. Pair (3, headline) is the canonical run."""
+    global codec, EMB
+    base_codec, base_EMB = codec, EMB
+    pairs = [(3, None), (4, 101), (5, 102)]      # (W seed, training rng seed)
+    accsA, accsB = [], []
+    for wseed, tseed in pairs:
+        if wseed == 3:
+            codec, EMB = base_codec, base_EMB
+        else:
+            codec = KroneckerCodec(model_dim=DIM, char_dim=256, pos_dim=32, seed=wseed)
+            EMB = codec.encode_batch(vocab).astype(np.float32)
+        accA, _, _, _ = run_model_A(steps=2000, rng_seed=tseed)
+        accB, _, _, _, _ = run_model_B(steps=2000, rng_seed=tseed)
+        accsA.append(float(accA)); accsB.append(float(accB))
+        print(f"  W-seed {wseed}, train-seed {tseed or 'headline'}: "
+              f"A {accA:.4f}  B {accB:.4f}", flush=True)
+    codec, EMB = base_codec, base_EMB
+    return {"pairs": [[w, t if t is not None else 0] for w, t in pairs],
+            "acc_A": accsA, "acc_B": accsB,
+            "mean_A": float(np.mean(accsA)), "std_A": float(np.std(accsA)),
+            "mean_B": float(np.mean(accsB)), "std_B": float(np.std(accsB))}
+
 if __name__ == "__main__":
     import sys
     stage = sys.argv[1] if len(sys.argv) > 1 else "A"
@@ -353,7 +386,9 @@ if __name__ == "__main__":
                           "runtime_s": time.perf_counter() - t0}
     elif stage == "C":  # sampling evaluation
         RES["sampling"] = run_stage_C()
+    elif stage == "seeds":  # variance across W-seed and training-seed draws
+        RES["seed_variance"] = run_stage_seeds()
     else:
-        raise SystemExit(f"unknown stage {stage!r}; use A, B, or C")
+        raise SystemExit(f"unknown stage {stage!r}; use A, B, C, or seeds")
     json.dump(RES, open(path, "w"), indent=2)
     print("Saved", path)

@@ -29,12 +29,13 @@ in `Kronecker-Embedding-Notes.md` (in this repo). Goal: material for a technical
 - Noise robustness at full scale: 100% recovery up to relative noise 1.0;
   99.9% at 1.5; 96.2% at 2.0.
 - Head-free LM (train_lm.py): Model B (fixed Wᵀ + 32 byte softmaxes + length head,
-  8,193 head params) reaches 11.0% next-token exact match vs 22.7% for a dense
+  8,193 head params) reaches 9.9% next-token exact match vs 21.4% for a dense
   softmax head with 342,784 params, on the frozen corpus (9,055 tokens, vocab 1,339).
-  (Final baseline 2026-08-15: corpus rebuilt as a frozen snapshot of this repo's own
-  documentation — no external material.)
+  3-seed variance: A ±0.5, B ±0.2 (stage `seeds`). (Final baseline 2026-08-15:
+  corpus = frozen snapshot of this repo's own docs; CONTIGUOUS train/val split with
+  4-window gap — the earlier shuffled-window split leaked and inflated both models.)
 - Head-free sampling (sampler.py + train_lm.py stage C, Proof 4): full-distribution NLL
-  A 7.052 / B 16.812 nats; beam sampler validity 0.452 vs independent baseline 0.112
+  A 6.547 / B 17.046 nats; beam-truncated sampling validity 0.461 vs untruncated 0.106
   at T=1.5; determinism verified (byte-identical across reruns). Metrics in
   `results/lm_results.json["sampling"]`.
 
@@ -72,6 +73,8 @@ python3 train_lm.py A                 # baseline softmax-head LM  -> results/lm_
 python3 train_lm.py B                 # head-free LM
 python3 sampler.py                    # sampler self-tests
 python3 train_lm.py C                 # sampling evaluation (Proof 4)
+python3 train_lm.py seeds             # 3-seed variance for Proof 3
+python3 test_codec_boundaries.py      # 32-byte capacity boundary regression tests
 ```
 
 W matrices are cached at /tmp/W_{model_dim}_{seed}.npy by experiments.py.
@@ -93,8 +96,8 @@ W matrices are cached at /tmp/W_{model_dim}_{seed}.npy by experiments.py.
 1. DONE 2026-08-14 (Proof 4: sampler.py + train_lm.py stage C; metrics in results/lm_results.json["sampling"]) — Calibrated sampling from per-byte marginals (softmax heads rank alternatives;
    byte-factorized heads need a story for temperature/top-k sampling).
 2. Joint training of W under both duties (embed + decode) vs frozen orthonormal W.
-3. Trained logit temperature and longer training for Model B to close the 11.0% vs
-   22.7% gap; scale trunk beyond 256 dims.
+3. Trained logit temperature and longer training for Model B to close the 9.9% vs
+   21.4% gap; scale trunk beyond 256 dims.
 4. Vocab-trie snapping as an optional output filter (guarantee decoded bytes form
    a valid tokenizer entry; measure how often it fires).
 5. ~~Merge with Problem 3 (dynamic length / continuous position basis)~~ —
