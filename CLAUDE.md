@@ -2,11 +2,15 @@
 
 Context file for Claude Code sessions in this folder. Read fully before touching code.
 
-**PROJECT STATUS: CLOSED 2026-08-14 (tag `v1.0-proofs-complete`).** Problem 5 is
-solved; Proofs 1a–4 are complete, reviewed, and regenerated from scratch in a final
-clean-slate sweep. The remaining queue items are deferred future work (scaling/paper
-phase), not open validity questions. Any reopening must preserve the established
-results below and the frozen `corpus/` snapshot.
+**PROJECT STATUS: REOPENED 2026-08-17 for the "decisive experiment" (assignment
+feedback).** Proofs 1a–4 are complete and hardened (tags `v1.0-proofs-complete`,
+`v1.1-hardened`). Claims discipline per instructor feedback: **invertibility (the
+mechanism) is solved; the head is NOT to be described as "solved"** until (a) the
+quality gap closes (currently 21.4% vs 9.9% exact, 6.55 vs 17.05 nats) and (b) the
+32-byte multilingual boundary is addressed. Current work: joint training of W +
+larger trunk, reporting valid-string mass, full NLL, and exact-token accuracy
+together (train_lm_scale.py). Established results below and the frozen `corpus/`
+snapshot must be preserved.
 
 ## What this project is
 

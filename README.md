@@ -18,10 +18,13 @@ spelling → token — so the head can be deleted entirely and vocabulary size b
 free?* (This is Problem 5 of the five open problems listed in
 `Kronecker-Embedding-Notes.md`.)
 
-**The answer (proven here):** yes, exactly. The Kronecker embedding can be inverted —
-hidden vector → byte string → token — with **zero vocabulary lookup**. The same matrix
-`W` that embeds tokens is reused (transposed) to decode them, so the output side costs
-**0 additional parameters** at 131K vocab, at 1M vocab, at any vocab.
+**The answer (proven here):** yes, exactly — *as a mechanism*. The Kronecker embedding
+can be inverted — hidden vector → byte string → token — with **zero vocabulary
+lookup**. The same matrix `W` that embeds tokens is reused (transposed) to decode
+them, so the output side costs **0 additional parameters** at 131K vocab, at 1M
+vocab, at any vocab. What is *not* yet demonstrated is removing the head **at equal
+prediction quality** — the measured gap and the experiment that would close it are
+reported honestly in §4 (Proofs 3–4) and §8.
 
 ---
 
@@ -252,11 +255,16 @@ snapshot of this repository's own documentation (double-run determinism re-verif
   diversity than the softmax head. Code-capacity boundary (32 bytes) pinned by
   `test_codec_boundaries.py`.
 
-**One-line conclusion:** invertibility (Problem 5) is solved — the same matrix embeds
-and decodes, the LM head is gone, vocabulary is free, and sampling works mechanically.
-The open question for the next phase is likelihood parity at scale: measured fairly
-(full-distribution NLL), the softmax head still wins 6.55 vs 17.05 nats at this toy
-scale (§4 Proof 4), and §7 items 2–3 are the experiments that would close that gap.
+**One-line conclusion:** the *mechanism* of Problem 5 — invertibility — is solved:
+the same matrix embeds and decodes, decode cost is vocabulary-independent, and
+sampling works mechanically. **The head is not yet "solved":** removing it at equal
+prediction quality is not demonstrated — measured fairly, the softmax head still wins
+6.55 vs 17.05 nats and 21.4% vs 9.9% exact match at this toy scale (§4) — and the
+32-byte code capacity remains a real multilingual boundary (§4 caveat). Per
+assignment feedback (2026-08-17), the decisive next experiment is joint training of
+`W` with a larger trunk, reporting **valid-string mass, full NLL, and exact-token
+accuracy together**; until that gap and the capacity boundary are addressed, the
+correct claim is "head-free decoding works" — not "the head is solved."
 
 Hardening pass (2026-08-15, after an adversarial self-critique, tag `v1.1-hardened`):
 train/val leakage fixed (contiguous split), 3-seed variance added, the 32-byte
@@ -303,7 +311,8 @@ Every number above regenerates from scratch with the commands in §5, determinis
 
 ### Final recommendation for the Kronecker V2 technical paper
 
-**Adopt the invertible codec as V2's output architecture.** Concretely:
+**Adopt the invertible codec as V2's *candidate* output architecture — contingent on
+the quality-gap experiment (item 5 below).** Concretely:
 
 1. **Tie the matrix: `W` embeds, `Wᵀ` + structured IHT decodes.** This deletes the
    LM head outright — 537M parameters at 131K vocab, 4.1B at 1M vocab — and makes
