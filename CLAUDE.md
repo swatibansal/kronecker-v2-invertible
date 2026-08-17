@@ -2,14 +2,15 @@
 
 Context file for Claude Code sessions in this folder. Read fully before touching code.
 
-**PROJECT STATUS: REOPENED 2026-08-17 for the "decisive experiment" (assignment
-feedback).** Proofs 1a–4 are complete and hardened (tags `v1.0-proofs-complete`,
-`v1.1-hardened`). Claims discipline per instructor feedback: **invertibility (the
-mechanism) is solved; the head is NOT to be described as "solved"** until (a) the
-quality gap closes (currently 21.4% vs 9.9% exact, 6.55 vs 17.05 nats) and (b) the
-32-byte multilingual boundary is addressed. Current work: joint training of W +
-larger trunk, reporting valid-string mass, full NLL, and exact-token accuracy
-together (train_lm_scale.py). Established results below and the frozen `corpus/`
+**PROJECT STATUS: decisive experiment COMPLETE (2026-08-17).** Proofs 1a–5 done
+(tags `v1.0-proofs-complete`, `v1.1-hardened`). Claims discipline per instructor
+feedback: **invertibility (the mechanism) is solved; the head is NOT to be described
+as "solved"** — but Proof 5 (train_lm_scale.py) now shows the quality gap closing
+monotonically with width (48% → 60% → 72% of the softmax baseline at widths
+256/512/1024) and shows naive joint training of W destroys invertibility (round-trip
+1.00 → 0.21) — frozen orthonormal W is the validated design. Remaining before any
+"solved" claim: parity beyond width 1024 on a real corpus, and the 32-byte
+multilingual boundary (P3). Established results below and the frozen `corpus/`
 snapshot must be preserved.
 
 ## What this project is
@@ -40,6 +41,11 @@ in `Kronecker-Embedding-Notes.md` (in this repo). Goal: material for a technical
   4-window gap — the earlier shuffled-window split leaked and inflated both models.)
 - Head-free sampling (sampler.py + train_lm.py stage C, Proof 4): full-distribution NLL
   A 6.547 / B 17.046 nats; beam-truncated sampling validity 0.461 vs untruncated 0.106
+- Scale × joint-W grid (train_lm_scale.py, Proof 5): frozen-Wᵀ exact acc rises
+  10.8% → 13.4% → 15.8% over widths 256/512/1024 (softmax flat ~22%); ratio
+  48% → 72% at 2.4% of head params; W round-trip 1.0 at every width. Naive joint
+  training of W: NLL 51–70 nats, round-trip collapses to 0.21 — do NOT retry
+  without orthonormality preservation. Gradient check: `train_lm_scale.py test`.
   at T=1.5; determinism verified (byte-identical across reruns). Metrics in
   `results/lm_results.json["sampling"]`.
 
@@ -79,6 +85,9 @@ python3 sampler.py                    # sampler self-tests
 python3 train_lm.py C                 # sampling evaluation (Proof 4)
 python3 train_lm.py seeds             # 3-seed variance for Proof 3
 python3 test_codec_boundaries.py      # 32-byte capacity boundary regression tests
+python3 train_lm_scale.py test        # gradient check for the joint-W backprop
+python3 train_lm_scale.py all         # Proof 5 grid -> results/lm_scale_results.json
+
 ```
 
 W matrices are cached at /tmp/W_{model_dim}_{seed}.npy by experiments.py.
@@ -99,7 +108,9 @@ W matrices are cached at /tmp/W_{model_dim}_{seed}.npy by experiments.py.
 
 1. DONE 2026-08-14 (Proof 4: sampler.py + train_lm.py stage C; metrics in results/lm_results.json["sampling"]) — Calibrated sampling from per-byte marginals (softmax heads rank alternatives;
    byte-factorized heads need a story for temperature/top-k sampling).
-2. Joint training of W under both duties (embed + decode) vs frozen orthonormal W.
+2. ~~Joint training of W under both duties vs frozen orthonormal W~~ — ANSWERED
+   2026-08-17 (Proof 5): naive joint training collapses invertibility; frozen wins.
+   Open variant: orthonormality-preserving joint training (penalty / Stiefel).
 3. Trained logit temperature and longer training for Model B to close the 9.9% vs
    21.4% gap; scale trunk beyond 256 dims.
 4. Vocab-trie snapping as an optional output filter (guarantee decoded bytes form

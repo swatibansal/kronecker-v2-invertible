@@ -1,0 +1,101 @@
+{
+  "w256_frozen": {
+    "width": 256,
+    "mode": "frozen",
+    "head_params": 8224,
+    "exact_acc": 0.1075,
+    "nll_full": 16.810326588958734,
+    "valid_mass": 0.21157129853571824,
+    "roundtrip": 1.0,
+    "compression": "32x",
+    "runtime_s": 67.2
+  },
+  "w256_softmax": {
+    "width": 256,
+    "mode": "softmax",
+    "head_params": 342784,
+    "exact_acc": 0.2255,
+    "nll_full": 6.933233261108398,
+    "valid_mass": 1.0,
+    "roundtrip": null,
+    "compression": "32x",
+    "runtime_s": 6.6
+  },
+  "w256_joint": {
+    "width": 256,
+    "mode": "joint",
+    "head_params": 8224,
+    "exact_acc": 0.1335,
+    "nll_full": 50.63079069154311,
+    "valid_mass": 0.4021847234299937,
+    "roundtrip": 0.4301717699775952,
+    "compression": "32x",
+    "runtime_s": 152.4
+  },
+  "w512_softmax": {
+    "width": 512,
+    "mode": "softmax",
+    "head_params": 685568,
+    "exact_acc": 0.2215,
+    "nll_full": 8.237878799438477,
+    "valid_mass": 1.0,
+    "roundtrip": null,
+    "compression": "16x",
+    "runtime_s": 18.0
+  },
+  "w512_frozen": {
+    "width": 512,
+    "mode": "frozen",
+    "head_params": 16416,
+    "exact_acc": 0.1335,
+    "nll_full": 15.380944088181298,
+    "valid_mass": 0.28730697227210106,
+    "roundtrip": 1.0,
+    "compression": "16x",
+    "runtime_s": 108.0
+  },
+  "w512_joint": {
+    "width": 512,
+    "mode": "joint",
+    "head_params": 16416,
+    "exact_acc": 0.1295,
+    "nll_full": 60.66493049819759,
+    "valid_mass": 0.43765023423877797,
+    "roundtrip": 0.33159073935772965,
+    "compression": "16x",
+    "runtime_s": 285.7
+  },
+  "w1024_softmax": {
+    "width": 1024,
+    "mode": "softmax",
+    "head_params": 1371136,
+    "exact_acc": 0.2175,
+    "nll_full": 9.251958847045898,
+    "valid_mass": 1.0,
+    "roundtrip": null,
+    "compression": "8x",
+    "runtime_s": 54.0
+  },
+  "w1024_frozen": {
+    "width": 1024,
+    "mode": "frozen",
+    "head_params": 32800,
+    "exact_acc": 0.1575,
+    "nll_full": 17.161410026483587,
+    "valid_mass": 0.3815868916385019,
+    "roundtrip": 1.0,
+    "compression": "8x",
+    "runtime_s": 219.2
+  },
+  "w1024_joint": {
+    "width": 1024,
+    "mode": "joint",
+    "head_params": 32800,
+    "exact_acc": 0.133,
+    "nll_full": 69.75526065203424,
+    "valid_mass": 0.42654080562707725,
+    "roundtrip": 0.21433905899925318,
+    "compression": "8x",
+    "runtime_s": 714.1
+  }
+}
